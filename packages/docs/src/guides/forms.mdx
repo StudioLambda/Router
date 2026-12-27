@@ -1,0 +1,147 @@
+export const title = 'Forms'
+export const description =
+  'Receive a form in the route of its address, or keep it in the component.'
+
+The browser treats sending a form as a navigation, and so does Router. What happens depends on the method of the
+form.
+
+| Form                                   | What happens                                                  |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `GET`, the default                     | Its fields go to the query, and the page shows as with a link |
+| `POST` to a route with a `formHandler` | Your function gets the fields                                 |
+| `POST` to any other address            | The browser sends it to your server, with a full page load    |
+
+The last one matters: a form that your table does not know still works as it would without Router.
+
+## Receive a form
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { ContactPage } from './ContactPage'
+import { addMessage } from './messages'
+
+export const matcher = createRouter(function (route) {
+  route('/contact')
+    .formHandler(async function (form, event) {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        body: form,
+        signal: event.signal,
+      })
+
+      if (!response.ok) {
+        throw new Error('The message was not sent')
+      }
+
+      addMessage(String(form.get('text')))
+    })
+    .render(ContactPage)
+})
+```
+
+```tsx ContactPage.tsx
+import { useSyncExternalStore } from 'react'
+import { getMessages, subscribe } from './messages'
+
+export function ContactPage() {
+  const messages = useSyncExternalStore(subscribe, getMessages, getMessages)
+
+  return (
+    <>
+      <form method="post" action="/contact">
+        <textarea name="text" required />
+        <button>Send</button>
+      </form>
+      <ul>
+        {messages.map((text, index) => (
+          <li key={index}>{text}</li>
+        ))}
+      </ul>
+    </>
+  )
+}
+```
+
+```tsx messages.ts
+const listeners = new Set<() => void>()
+let messages: readonly string[] = []
+
+export const getMessages = () => messages
+
+export function subscribe(listener: () => void) {
+  listeners.add(listener)
+
+  return () => void listeners.delete(listener)
+}
+
+export function addMessage(text: string) {
+  messages = [...messages, text]
+  listeners.forEach((listener) => listener())
+}
+```
+
+The function gets the standard [`FormData`](https://developer.mozilla.org/docs/Web/API/FormData), and the event of the
+browser. Its `signal` aborts when the visitor goes elsewhere before you finish.
+
+Router does not render again afterwards. The page on the screen stays, with its state and its fields. So the handler
+has to tell somebody about the result, as with the small store above. A data cache, such as
+[Query](https://query.xn--wxa.studio), does this for you.
+
+The guards and the prefetch of the route run first, and a form that they reject is never handled.
+
+## Go elsewhere afterwards
+
+Navigate at the end of the handler, when there is nothing left to wait for:
+
+```tsx withThanks.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  route('/orders')
+    .formHandler(async function (form) {
+      await fetch('/api/orders', { method: 'POST', body: form })
+
+      window.navigation.navigate('/thanks').finished?.catch(console.error)
+    })
+    .render(() => <h1>Your orders</h1>)
+
+  route('/thanks').render(() => <h1>Thank you</h1>)
+})
+```
+
+The new navigation takes over from the one of the form. So `onNavigateError` gets an `AbortError` for the form, which
+is [safe to ignore](/guides/errors/#replaced-is-not-failed).
+
+## Or keep it in the component
+
+A form that belongs to one component, such as a comment box, does not need an address. A React
+[action](https://react.dev/reference/react-dom/components/form) handles it on the spot, with its pending state and its
+errors, and Router never hears about it:
+
+```tsx CommentBox.tsx
+import { useActionState } from 'react'
+
+export function CommentBox() {
+  const [error, send, isPending] = useActionState(async function (
+    _: string | null,
+    form: FormData
+  ) {
+    const { ok } = await fetch('/api/comments', { method: 'POST', body: form })
+
+    return ok ? null : 'It was not sent. Try again.'
+  }, null)
+
+  return (
+    <form action={send}>
+      <textarea name="text" required />
+      <button disabled={isPending}>Send</button>
+      {error !== null && <p role="alert">{error}</p>}
+    </form>
+  )
+}
+```
+
+Prefer this one when the result shows next to the form. Prefer a `formHandler` when several pages send to the same
+address, or when the form has to work before the scripts load and your server handles it too.
+
+> Whatever the guard says, check every request on your server. A form can be sent without your app.

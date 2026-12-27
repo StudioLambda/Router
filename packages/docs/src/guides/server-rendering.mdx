@@ -1,0 +1,125 @@
+export const title = 'Server rendering and hosting'
+export const description = 'Answer every address, with a static file or with HTML from a server.'
+
+## A static app
+
+Most apps are one `index.html` and some scripts. The host has to send that file for every address that is not a file, or
+opening `/stations/7` directly gives a 404.
+
+| Host                      | What to do                                               |
+| ------------------------- | -------------------------------------------------------- |
+| Cloudflare Pages          | Nothing, as long as there is no `404.html`               |
+| Netlify                   | A `_redirects` file with `/* /index.html 200`            |
+| Vercel                    | A rewrite in `vercel.json` from `/(.*)` to `/index.html` |
+| nginx                     | `try_files $uri /index.html;`                            |
+| Vite, `dev` and `preview` | Nothing                                                  |
+
+## HTML from a server
+
+A server has no history and no address bar. `createMemoryNavigation` stands in for them, with the address of the request:
+
+```tsx server.tsx
+import { renderToReadableStream } from 'react-dom/server'
+import { createMemoryNavigation } from '@studiolambda/router/react'
+import { App } from './App'
+import { matcher } from './routes'
+
+export async function handle(request: Request) {
+  const navigation = createMemoryNavigation({ url: request.url })
+  const isFound = matcher.match(new URL(request.url).pathname) !== null
+
+  const stream = await renderToReadableStream(<App navigation={navigation} />, {
+    bootstrapModules: ['/client.js'],
+  })
+
+  return new Response(stream, {
+    status: isFound ? 200 : 404,
+    headers: { 'content-type': 'text/html;charset=utf-8' },
+  })
+}
+```
+
+```tsx App.tsx
+import { Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+
+interface AppProps {
+  // Only on the server. The browser has its own.
+  readonly navigation?: Navigation
+}
+
+export function App({ navigation }: AppProps) {
+  return (
+    <html lang="en">
+      <head>
+        <title>Bikes</title>
+      </head>
+      <body>
+        <Router matcher={matcher} navigation={navigation} fallback={<p>Loading…</p>} />
+      </body>
+    </html>
+  )
+}
+```
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  route('/').render(() => <h1>Stations</h1>)
+  route('/stations/:id').render(() => <h1>Station</h1>)
+})
+```
+
+```tsx client.tsx
+import { hydrateRoot } from 'react-dom/client'
+import { App } from './App'
+
+hydrateRoot(document, <App />)
+```
+
+The matcher works anywhere, so the server uses the same table to find out whether the address exists.
+
+## What runs on the server
+
+- **Guards run.** A streaming render waits for them. `renderToString` does not wait, and sends the `fallback` instead.
+- **Prefetches do not run**, as on any first page. Load the data in your server, or let the page suspend.
+- **Redirects do not happen.** Router renders an empty page for them. Answer with a real redirect before you render.
+
+## A guard that knows the request
+
+In the browser there is one visitor. On a server there are many at the same time, so a guard must not read the session from a
+global variable. Build the table for each request, with what it needs:
+
+```tsx createRoutes.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export function createRoutes(hasSession: () => Promise<boolean>) {
+  return createRouter(function (route) {
+    route('/').render(() => <h1>Stations</h1>)
+
+    route('/account')
+      .guard(async function () {
+        if (!(await hasSession())) {
+          throw new Error('You need to sign in')
+        }
+      })
+      .render(() => <h1>Your account</h1>)
+  })
+}
+```
+
+When it throws, so does the render. Decide what to answer: usually a redirect to the page to sign in.
+
+The guard runs again in the browser when React hydrates the page.
+
+## A fixed address
+
+A memory navigation never moves. `navigate`, `back` and `forward` resolve at once and change nothing, and there are no events.
+It is made to render one page, on a server or in a [test](/guides/testing/).
+
+## Server components
+
+`Router` and the hooks need a client component around them, because they read the address in the browser. Put
+`'use client'` on the file with your table and the one that renders `Router`. If your framework has its own router, use that
+one.

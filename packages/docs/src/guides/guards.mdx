@@ -1,0 +1,113 @@
+export const title = 'Guards'
+export const description =
+  'Decide who may open a page, before the address changes and before anything loads.'
+
+A guard is a function that runs before a page. When it returns, the visitor may enter. When it throws, or its promise
+rejects, they stay where they are: the same page and the same address.
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { requireSession } from './session'
+
+export const matcher = createRouter(function (route) {
+  route('/').render(() => <h1>Stations</h1>)
+
+  const account = route('/account').guard(requireSession).group()
+
+  account('/').render(() => <h1>Your account</h1>)
+  account('/bills/:id').render(() => <h1>Bill</h1>)
+})
+```
+
+```tsx session.ts
+import { type GuardContext } from '@studiolambda/router/react'
+
+export class SignInNeeded extends Error {
+  readonly from: string
+
+  constructor(from: string) {
+    super('You need to sign in')
+    this.from = from
+  }
+}
+
+export async function requireSession({ url }: GuardContext) {
+  const { ok } = await fetch('/api/session')
+
+  if (!ok) {
+    throw new SignInNeeded(url.pathname + url.search)
+  }
+}
+```
+
+It gets the `params` of the route and the `url` that somebody wants to open. A guard on a group protects every route
+inside, and runs before their own. The first one that throws ends the chain.
+
+## When it runs
+
+- **Before a navigation**, whoever starts it, and before the prefetch.
+- **Before a [form](/guides/forms/)** that the route handles.
+- **On the first page**, when somebody opens the app on that address. While an asynchronous guard decides, the visitor
+  sees the `fallback` of `Router`, and neither the page nor its layouts render.
+- **On the server**, when you [render there](/guides/server-rendering/).
+
+It can run more than once for a page, for example in the strict mode of React. So it should only look, and never change
+anything.
+
+It does **not** run when a link [loads a page early](/guides/prefetching/). Nobody has gone anywhere yet.
+
+## Send them to sign in
+
+A refused navigation and a refused first page end in different places, because in the second there is no page to stay
+on. Handle both, and one error class is enough:
+
+```tsx main.tsx
+import { createRoot } from 'react-dom/client'
+import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
+import { Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+import { SignInNeeded } from './session'
+
+function toSignIn(from: string) {
+  return `/sign-in?from=${encodeURIComponent(from)}`
+}
+
+// A navigation was refused. The old page is still there.
+function onNavigateError(error: unknown) {
+  if (error instanceof SignInNeeded) {
+    window.navigation.navigate(toSignIn(error.from)).finished?.catch(console.error)
+  }
+}
+
+// The first page was refused. This shows in its place.
+function Refused({ error }: FallbackProps) {
+  if (error instanceof SignInNeeded) {
+    return <a href={toSignIn(error.from)}>Sign in to continue</a>
+  }
+
+  return <p role="alert">Something went wrong.</p>
+}
+
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary FallbackComponent={Refused}>
+    <Router matcher={matcher} fallback={<p>One moment…</p>} onNavigateError={onNavigateError} />
+  </ErrorBoundary>
+)
+```
+
+After signing in, check that `from` starts with a single `/` before you go there. Otherwise a link to your site could
+send people to another one.
+
+## Going back
+
+The browser does not always let a page stop somebody who goes back or forward. When it does not, the address changes
+first and the guard runs after. If it throws, the page still does not show, but the address is that of the page they
+could not open. `onNavigateError` runs all the same, so sending them to sign in fixes this too.
+
+## It is not security
+
+A guard decides what your interface shows. Everything it runs on belongs to the visitor, who can change it. **Your
+server has to check every request on its own**, those of a prefetch and those of a form included.
+
+> Browsers that have the Navigation API but not its precommit handlers ignore guards on most navigations. Read
+> [Browser support](/guides/browsers/#guards-in-older-browsers) for which ones, and what to do.

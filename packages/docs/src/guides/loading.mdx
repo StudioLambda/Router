@@ -1,0 +1,132 @@
+export const title = 'Loading'
+export const description =
+  'What shows while a page is on its way, and how to say that something is happening.'
+
+There are three moments in which somebody waits, and each has its own answer.
+
+| Moment                                      | On the screen | How to show it               |
+| ------------------------------------------- | ------------- | ---------------------------- |
+| The first page needs data, code or a guard  | Nothing yet   | `fallback` of `Router`       |
+| A guard or a prefetch of the next page runs | The old page  | The events of the navigation |
+| The next page suspends                      | The old page  | `useIsPending`               |
+
+## The first page
+
+`Router` puts a `Suspense` boundary around everything, layouts included, and shows its `fallback`:
+
+```tsx App.tsx
+import { lazy } from 'react'
+import { createRouter, Router } from '@studiolambda/router/react'
+
+const MapPage = lazy(() => import('./MapPage'))
+
+const matcher = createRouter(function (route) {
+  route('/map').render(MapPage)
+})
+
+export function App() {
+  return <Router matcher={matcher} fallback={<p>Loading…</p>} />
+}
+```
+
+```tsx MapPage.tsx
+export default function MapPage() {
+  return <h1>Map</h1>
+}
+```
+
+To keep the menu in place while the first page loads, put a `Suspense` of your own around `children` in the
+[layout](/guides/layouts/).
+
+## The next page
+
+Router renders a new page in a React transition. If it suspends, the old one stays on the screen, and it can still be
+used. `useIsPending` tells you, so that you can dim it:
+
+```tsx AppLayout.tsx
+import { useIsPending, type MiddlewareProps } from '@studiolambda/router/react'
+
+export function AppLayout({ children }: MiddlewareProps) {
+  const isPending = useIsPending()
+
+  return (
+    <main aria-busy={isPending} style={{ opacity: isPending ? 0.6 : 1 }}>
+      {children}
+    </main>
+  )
+}
+```
+
+A `Suspense` boundary that is new with the page shows its fallback at once instead. So wrap the parts that may come later,
+and leave out what the page makes no sense without.
+
+## A bar for all of it
+
+`useIsPending` starts when the address changes, so it does not include the guard and the prefetch. For a bar at the top
+that covers everything, follow the navigation itself:
+
+```tsx ProgressBar.tsx
+import { useState } from 'react'
+import { useIsPending, useNavigation, useNavigationEvents } from '@studiolambda/router/react'
+
+export function ProgressBar() {
+  const navigation = useNavigation()
+  const isPending = useIsPending()
+  const [isNavigating, setIsNavigating] = useState(false)
+
+  useNavigationEvents(navigation, {
+    onNavigate: (event) => setIsNavigating(event.canIntercept && !event.hashChange),
+    onNavigateSuccess: () => setIsNavigating(false),
+    onNavigateError: () => setIsNavigating(false),
+  })
+
+  return isNavigating || isPending ? <progress aria-label="Loading the page" /> : null
+}
+```
+
+Put it in a layout. Most navigations are quick, so delay it with a CSS animation, and only those that take long will show
+it.
+
+## Load the code early
+
+A `lazy` page downloads its code when it renders. Start sooner with a prefetch, and links that load early bring the code
+too:
+
+```tsx routes.tsx
+import { lazy } from 'react'
+import { createRouter } from '@studiolambda/router/react'
+
+const importMap = () => import('./MapPage')
+const MapPage = lazy(importMap)
+
+export const matcher = createRouter(function (route) {
+  route('/map')
+    .prefetch(async () => void (await importMap()))
+    .render(MapPage)
+})
+```
+
+The browser downloads a module once, however often you ask.
+
+## Outside of Router
+
+`Router` makes its own transition. Something above it, such as the frame of the whole app, can bring one and read it:
+
+```tsx Shell.tsx
+import { useTransition } from 'react'
+import { Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+
+export function Shell() {
+  const transition = useTransition()
+  const [isPending] = transition
+
+  return (
+    <div aria-busy={isPending}>
+      <Router matcher={matcher} transition={transition} />
+    </div>
+  )
+}
+```
+
+[Query](https://query.xn--wxa.studio) can share this transition, so that a navigation and the data it asks for count as one.

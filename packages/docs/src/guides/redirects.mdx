@@ -1,0 +1,77 @@
+export const title = 'Redirects'
+export const description = 'Send old addresses to new ones, before anything shows.'
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  // Always to the same place.
+  route('/bikes').redirect('/stations')
+
+  // With what the old address captured.
+  route('/stops/:id').redirect(({ params }) => `/stations/${params.id}`)
+
+  // With its query.
+  route('/find').redirect(({ url }) => `/stations${url.search}`)
+
+  route('/stations').render(() => <h1>Stations</h1>)
+  route('/stations/:id').render(() => <h1>Station</h1>)
+})
+```
+
+A redirect happens before the address changes. The visitor goes straight to the new one, and the old one never enters
+the history.
+
+The target is a complete path. A group does not put its own in front of it.
+
+## What runs
+
+1. The guards and prefetches that the redirect has, or gets from its group.
+2. The redirect.
+3. The guards and the prefetch of the new route, with its own parameters.
+
+Then the page shows. Redirects can follow each other, up to 20. More than that, or one that comes back to an address
+that was already visited, fails the navigation. When both ends are plain text, a circle is found while the table is
+built.
+
+## Decide on the way
+
+A prefetch gets a `controller` that can redirect too, for when it depends on something you have to load:
+
+```tsx conditional.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  route('/stations/:id')
+    .prefetch(async function ({ params, controller }) {
+      const response = await fetch(`/api/stations/${params.id}`)
+      const { movedTo }: { movedTo?: string } = await response.json()
+
+      if (movedTo !== undefined) {
+        controller.redirect(`/stations/${movedTo}`)
+      }
+    })
+    .render(() => <h1>Station</h1>)
+})
+```
+
+When a link loads this route early, the redirect does nothing. It happens when the visitor goes there.
+
+This is for convenience and not for access. A redirect is not a refusal: to keep somebody out,
+[throw in a guard](/guides/guards/).
+
+## When a redirect cannot happen
+
+- **On the first page.** Router redirects a navigation, and opening the app is not one it sees. The visitor gets an
+  empty page. For an address that people may have saved or found in a search, add the redirect to your server as well.
+  It also tells search engines, which one in the browser does not.
+- **Going back, forward or reloading.** The browser does not allow a redirect there, and the navigation fails. This is
+  rare, because an address that always redirects never enters the history.
+
+On [Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/redirects/) and Netlify, the redirect of the
+server is a line in a file named `_redirects`:
+
+```txt _redirects
+/stops/:id  /stations/:id  301
+/bikes      /stations      301
+```

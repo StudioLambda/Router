@@ -1,0 +1,111 @@
+export const title = 'Errors'
+export const description = 'Where a failure ends up, and how to keep the rest of the app standing.'
+
+What happens depends on whether there was a page to go back to.
+
+| What fails                        | The visitor sees         | Where you hear about it |
+| --------------------------------- | ------------------------ | ----------------------- |
+| A guard, a prefetch or a redirect | The page where they were | `onNavigateError`       |
+| A function that handles a form    | The page where they were | `onNavigateError`       |
+| The guard of the first page       | An error boundary        | An error boundary       |
+| A page, when it renders           | An error boundary        | An error boundary       |
+
+## A page that fails
+
+Without an error boundary, React removes the whole app. Put one in a layout, and the menu survives. Give it the path as a
+reset key, so that going to another page clears the error:
+
+```tsx AppLayout.tsx
+import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
+import { usePathname, type MiddlewareProps } from '@studiolambda/router/react'
+
+function Failure({ resetErrorBoundary }: FallbackProps) {
+  return (
+    <div role="alert">
+      <p>This page did not load.</p>
+      <button onClick={resetErrorBoundary}>Try again</button>
+    </div>
+  )
+}
+
+export function AppLayout({ children }: MiddlewareProps) {
+  const pathname = usePathname()
+
+  return (
+    <>
+      <nav>
+        <a href="/">Stations</a>
+      </nav>
+      <ErrorBoundary FallbackComponent={Failure} resetKeys={[pathname]}>
+        {children}
+      </ErrorBoundary>
+    </>
+  )
+}
+```
+
+A guard of the first page fails above the layouts. So keep another boundary around `Router`, as in
+[Guards](/guides/guards/#send-them-to-sign-in).
+
+## A navigation that fails
+
+The visitor clicked and nothing moved. Tell them why:
+
+```tsx App.tsx
+import { useState } from 'react'
+import { Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+
+export function App() {
+  const [message, setMessage] = useState<string | null>(null)
+
+  function onNavigateError(error: unknown) {
+    // Another navigation took over.
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return
+    }
+
+    setMessage(error instanceof Error ? error.message : 'The page did not open.')
+  }
+
+  return (
+    <>
+      {message !== null && <p role="alert">{message}</p>}
+      <Router
+        matcher={matcher}
+        onNavigateSuccess={() => setMessage(null)}
+        onNavigateError={onNavigateError}
+      />
+    </>
+  )
+}
+```
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  route('/').render(() => <h1>Stations</h1>)
+})
+```
+
+You get exactly what was thrown, so your own error classes work.
+
+When your code started the navigation, the promises that `navigate` returned reject too. Handle them, even if only to ignore
+what `onNavigateError` already reports.
+
+## Replaced is not failed
+
+When somebody clicks a second link before the first page is ready, the browser cancels the first navigation. It ends with an
+`AbortError`. Ignore it, as above. To stop your own requests along with it, `useNavigationSignal` returns the signal of the
+navigation that opened the page.
+
+> That signal follows the navigation and not the page. Once the page is open, it may never abort. For work that has to stop
+> when a component goes away, use an `AbortController` in an effect.
+
+## Nothing matches
+
+A wrong address is not an error. `Router` shows its `notFound` component, or one that says "Not Found". A
+[route for everything else](/guides/layouts/#the-page-for-wrong-addresses) keeps your layout around it.
+
+For something that matches but does not exist, such as `/stations/999`, the page decides. It is the only one who knows.

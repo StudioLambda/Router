@@ -1,0 +1,159 @@
+export const title = 'Links and navigation'
+export const description =
+  'Move with links, with code, and back. Mark the open page, and control scroll and focus.'
+
+Router does not replace the history of the browser. It listens to it. Whatever starts a navigation inside your site,
+the browser announces it, and Router shows the page.
+
+## Links
+
+A plain `<a href="/stations/7">` works, also when it comes from Markdown or from a component library. Links to other
+sites, links with `download`, and those that open in a new tab do what they always do. A link that only changes the
+hash, such as `#prices`, scrolls to it and renders nothing.
+
+`Link` is the same element with two extras. It knows whether its page is open, and it can
+[load it early](/guides/prefetching/):
+
+```tsx Menu.tsx
+import { Link } from '@studiolambda/router/react'
+
+export function Menu() {
+  return (
+    <nav>
+      <Link href="/" className={({ isActive }) => (isActive ? 'tab open' : 'tab')}>
+        Stations
+      </Link>
+      <Link href="/account" activeExact={false} prefetch="hover">
+        Account
+      </Link>
+    </nav>
+  )
+}
+```
+
+When its page is open, it has `aria-current="page"`, which screen readers announce, and `data-active`. Either is
+enough for the styles:
+
+```css
+nav a[aria-current='page'] {
+  font-weight: 600;
+}
+```
+
+`activeExact={false}` also counts the pages below: `/account` is then open at `/account/bills`. Only the path is
+compared, without the query. The comparison is literal, so `/account/` and `/account` are not the same here, although
+they match the same route. Write your links in one way.
+
+For a component of your own, `useActiveLinkProps` gives you the same attributes:
+
+```tsx Tab.tsx
+import { type ReactNode } from 'react'
+import { useActiveLinkProps } from '@studiolambda/router/react'
+
+interface TabProps {
+  readonly href: string
+  readonly children: ReactNode
+}
+
+export function Tab({ href, children }: TabProps) {
+  const { isActive, props } = useActiveLinkProps(href, { exact: false })
+
+  return (
+    <a href={href} {...props}>
+      {isActive && '→ '}
+      {children}
+    </a>
+  )
+}
+```
+
+## From code
+
+Use a link whenever the visitor chooses to go somewhere. Use `useNavigate` when your code decides:
+
+```tsx SignOut.tsx
+import { useNavigate } from '@studiolambda/router/react'
+
+export function SignOut() {
+  const navigate = useNavigate()
+
+  async function signOut() {
+    await fetch('/api/session', { method: 'DELETE' })
+    await navigate('/', { history: 'replace' }).finished
+  }
+
+  return <button onClick={() => void signOut().catch(console.error)}>Sign out</button>
+}
+```
+
+It returns what the browser returns, two promises:
+
+| Promise     | Resolves when                     |
+| ----------- | --------------------------------- |
+| `committed` | The address has changed           |
+| `finished`  | The page has been handed to React |
+
+Both reject when a guard says no, a prefetch fails, or another navigation takes over. If nobody handles that, the
+browser reports an unhandled rejection. So catch at least the one you use.
+
+`history: 'replace'` takes the place of the current entry, so that going back skips it. `state` and `info` are passed
+on to the browser as they are.
+
+## Back and forward
+
+```tsx BackButton.tsx
+import { useBack } from '@studiolambda/router/react'
+
+export function BackButton() {
+  const { back, canGoBack } = useBack()
+
+  return (
+    <button disabled={!canGoBack} onClick={() => void back().finished?.catch(console.error)}>
+      Back
+    </button>
+  )
+}
+```
+
+`canGoBack` knows only about your site. It is `false` on the first page that the visitor opened, even when they came
+from a search engine. `useForward` is the same in the other direction.
+
+A page that somebody comes back to runs its guards and its prefetch again.
+
+## Where am I
+
+| Hook                | Returns                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `usePathname`       | The path of the page on the screen, such as `/stations/7`                                |
+| `useParams`         | What the route captured from it                                                          |
+| `useSearchParams`   | The query, and a way to [change it](/guides/search-params/)                              |
+| `useNavigationType` | How they got here: `push`, `replace`, `reload`, `traverse`, or `null` for the first page |
+
+They describe the page that React shows, and not the address bar. The two differ for a moment while a page loads, and
+that is on purpose: a component never sees the address of a page that is not there yet.
+
+## Scroll and focus
+
+After a navigation the browser scrolls to the top, or to where the visitor was when they go back. It also moves the
+focus to the start of the page, so that a keyboard or a screen reader begins there. Router asks for both, and there is
+nothing to set up.
+
+A route can take over either of them:
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  // The map stays where it is.
+  route('/map/:place')
+    .scroll('manual')
+    .render(() => <h1>Map</h1>)
+
+  // The page focuses its own field.
+  route('/search')
+    .focusReset('manual')
+    .render(() => <input type="search" autoFocus />)
+})
+```
+
+Take over the focus only when you put it somewhere better.

@@ -1,0 +1,109 @@
+export const title = 'Getting started'
+export const description = 'Install Router, write a table of routes, and move between two pages.'
+
+Router decides which React component to show for the address in the browser. You write a table of routes once.
+From then on, every link, form and back button on the page goes through it, without a full page load.
+
+This guide builds an app with three pages: a home, a station, and one for wrong addresses.
+
+## Install
+
+```bash
+npm install @studiolambda/router
+```
+
+The package has two parts:
+
+- `@studiolambda/router/react` has everything for an app: the table, the components and the hooks. It needs
+  React 19.2 or later.
+- `@studiolambda/router` is only the [matcher](/guides/matcher/), which reads paths and knows nothing about React.
+
+Router runs on the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API) of the browser and
+brings no replacement for older ones. Check [Browser support](/guides/browsers/) before you choose it.
+
+## Write the table
+
+`createRouter` gives you a function, `route`. Call it with a path, and end with `render` and a component:
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { HomePage } from './HomePage'
+import { StationPage } from './StationPage'
+
+export const matcher = createRouter(function (route) {
+  route('/').render(HomePage)
+  route('/stations/:id').render(StationPage)
+})
+```
+
+`:id` stands for any text between two slashes. [Path patterns](/guides/patterns/) has the rest.
+
+Create the table outside of a component, so that it is made once.
+
+## Render it
+
+```tsx main.tsx
+import { createRoot } from 'react-dom/client'
+import { Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+
+function NotFoundPage() {
+  return <h1>There is nothing here</h1>
+}
+
+createRoot(document.getElementById('root')!).render(
+  <Router matcher={matcher} notFound={NotFoundPage} fallback={<p>Loading…</p>} />
+)
+```
+
+`Router` renders the page itself, so it takes no children. What every page shares, such as a menu, goes in a
+[layout](/guides/layouts/).
+
+`notFound` shows when no route matches, and `fallback` while the first page waits for something.
+
+## Link the pages
+
+A plain link is enough. The browser tells Router about the navigation, and Router takes it from there:
+
+```tsx HomePage.tsx
+export function HomePage() {
+  return (
+    <main>
+      <h1>Stations</h1>
+      <a href="/stations/7">Plaça de Sant Pere</a>
+    </main>
+  )
+}
+```
+
+## Read the address
+
+`useParams` returns what the dynamic parts of the path captured:
+
+```tsx StationPage.tsx
+import { useParams } from '@studiolambda/router/react'
+
+export function StationPage() {
+  const { id } = useParams()
+
+  return (
+    <main>
+      <h1>Station {id}</h1>
+      <a href="/">All stations</a>
+    </main>
+  )
+}
+```
+
+## Let your server help
+
+When somebody opens `/stations/7` directly, the browser asks your server for that address, and the server has no
+such file. Tell it to answer every unknown address with your `index.html`. Vite already does this while you
+develop. [Server rendering and hosting](/guides/server-rendering/) shows how to do it elsewhere.
+
+## Where to go next
+
+- [Defining routes](/guides/routes/) covers groups and everything a route can do.
+- [Layouts](/guides/layouts/) puts a menu around your pages.
+- [Guards](/guides/guards/) keep people out of a page.
+- [Prefetching](/guides/prefetching/) has the next page ready before it shows.
