@@ -1,0 +1,162 @@
+export const title = 'Prefetching'
+export const description = 'Load what a page needs before it shows, or before anybody clicks.'
+
+A prefetch is work that a route does before its page. The address and the screen change when it is done, so the new page
+arrives complete:
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { loadStation } from './stations'
+import { StationPage } from './StationPage'
+
+export const matcher = createRouter(function (route) {
+  route('/stations/:id')
+    .prefetch(async function ({ params: { id = '' } }) {
+      await loadStation(id)
+    })
+    .render(StationPage)
+})
+```
+
+```tsx stations.ts
+interface Station {
+  readonly name: string
+}
+
+const stations = new Map<string, Promise<Station>>()
+
+async function request(id: string): Promise<Station> {
+  const response = await fetch(`/api/stations/${id}`)
+
+  if (!response.ok) {
+    stations.delete(id)
+    throw new Error(`Station ${id} did not load`)
+  }
+
+  return response.json()
+}
+
+export function loadStation(id: string) {
+  const station = stations.get(id) ?? request(id)
+
+  stations.set(id, station)
+
+  return station
+}
+```
+
+```tsx StationPage.tsx
+import { use } from 'react'
+import { useParams } from '@studiolambda/router/react'
+import { loadStation } from './stations'
+
+export function StationPage() {
+  const { id = '' } = useParams()
+  const { name } = use(loadStation(id))
+
+  return <h1>{name}</h1>
+}
+```
+
+## It warms a cache
+
+A prefetch returns nothing to the page. It fills a cache, and the page reads from it. The `Map` above is the smallest
+cache there is. In an app you will want one that knows when data is old, such as
+[Query](https://query.xn--wxa.studio), where the prefetch is `await query.query(key)`.
+
+The page has to ask for its data as if there were no prefetch, because sometimes there was none: **it does not run on the
+first page**. There the page suspends, and `Router` shows its `fallback`.
+
+## Wait, or only start
+
+Because a navigation waits for it, a slow prefetch makes a link feel slow. There are two ways to use it:
+
+- **Wait**, with `async` and `await`, for what the page cannot do without. When it fails, the navigation fails and the
+  visitor stays.
+- **Start**, without waiting, for the rest. The page shows at once and suspends where data is missing.
+
+```tsx both.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { loadStation } from './stations'
+import { StationPage } from './StationPage'
+
+export const matcher = createRouter(function (route) {
+  route('/stations/:id')
+    .prefetch(async function ({ params: { id = '' } }) {
+      // Nice to have, so nobody waits for it, and a failure is not a problem.
+      loadStation('nearby').catch(() => undefined)
+
+      await loadStation(id)
+    })
+    .render(StationPage)
+})
+```
+
+The prefetches of a group run before those of its routes, one after the other. For work that can happen at the same time,
+use a single prefetch with `Promise.all`.
+
+## Before the click
+
+A link can start the prefetch of its page early. By the time somebody clicks, it is often done:
+
+```tsx StationList.tsx
+import { Link } from '@studiolambda/router/react'
+
+export function StationList() {
+  return (
+    <ul>
+      <li>
+        <Link href="/stations/7" prefetch="hover">
+          When the pointer arrives
+        </Link>
+      </li>
+      <li>
+        <Link href="/stations/12" prefetch="viewport" once={false}>
+          When it comes into view
+        </Link>
+      </li>
+    </ul>
+  )
+}
+```
+
+`hover` is a good default for a mouse. A finger does not hover, so on a phone use `viewport` for the few links that matter
+most.
+
+> Always write `once={false}` with `viewport`. By default the link looks only once, right after it renders, so one that is
+> further down the page would never load. It costs nothing: a path is loaded early only once anyway.
+
+For an element that is not a `Link`, there is `usePrefetchEffect`, and `usePrefetch` for a moment of your own:
+
+```tsx Card.tsx
+import { useRef } from 'react'
+import { usePrefetch, usePrefetchEffect } from '@studiolambda/router/react'
+
+export function Card({ href }: { readonly href: string }) {
+  const ref = useRef<HTMLAnchorElement>(null)
+  const prefetch = usePrefetch()
+
+  usePrefetchEffect(ref, { href, on: 'hover' })
+
+  return (
+    <a ref={ref} href={href} onFocus={() => void prefetch(href)}>
+      Open the station
+    </a>
+  )
+}
+```
+
+## What is different when it is early
+
+The same function runs, but nobody has gone anywhere yet:
+
+- **Guards do not run.** Ask only for what is safe to ask, and let your server decide.
+- **Redirects do nothing.**
+- **It happens once for each path**, whatever the query, even when it failed. The real navigation always runs it again,
+  which is why a cache matters.
+- **Nobody handles a failure.** Catch the ones you expect inside of the prefetch.
+- **The origin of `url` is `http://localhost`** when the link is a path. Read the path and the query from it, and make
+  requests with a path, as in `fetch('/api/stations')`.
+
+After signing out, or whenever pages have to load early again, forget what was done with `clearPrefetchCache(matcher)`. It
+does not touch your data.

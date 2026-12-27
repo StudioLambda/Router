@@ -1,0 +1,141 @@
+export const title = 'Testing'
+export const description =
+  'Test the table without a page, a page without a browser, and the rest in a real one.'
+
+The examples use [Vitest](https://vitest.dev). The ones with React need a DOM, such as `happy-dom`.
+
+## The table
+
+A table is a value, so most questions about it need no rendering at all:
+
+```tsx routes.tsx
+import { createRouter, useParams } from '@studiolambda/router/react'
+
+export function StationPage() {
+  return <h1>Station {useParams().id}</h1>
+}
+
+export const matcher = createRouter(function (route) {
+  route('/').render(() => <h1>Stations</h1>)
+  route('/stations/:id').render(StationPage)
+
+  route('/account')
+    .guard(async function () {
+      throw new Error('You need to sign in')
+    })
+    .render(() => <h1>Your account</h1>)
+})
+```
+
+```tsx routes.test.ts
+import { expect, test } from 'vitest'
+import { matcher, StationPage } from './routes'
+
+test('finds the station', () => {
+  const match = matcher.match('/stations/7')
+
+  expect(match?.handler.component).toBe(StationPage)
+  expect(match?.params).toEqual({ id: '7' })
+})
+
+test('keeps strangers out of the account', async () => {
+  const match = matcher.match('/account')
+  const url = new URL('https://example.com/account')
+
+  await expect(match?.handler.guard?.({ params: {}, url })).rejects.toThrow('sign in')
+})
+
+test('knows nothing else', () => {
+  expect(matcher.match('/nowhere')).toBeNull()
+})
+```
+
+`handler` has everything that you gave the route, with what its groups added.
+
+## A page
+
+Give `Router` a memory navigation with the address you want. Wrap the render in an async `act`, so that React finishes what was
+suspended:
+
+```tsx pages.test.tsx
+import { act, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ErrorBoundary } from 'react-error-boundary'
+import { expect, test } from 'vitest'
+import { createMemoryNavigation, Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+
+async function render(node: ReactNode) {
+  const container = document.createElement('div')
+
+  await act(async () => createRoot(container).render(node))
+
+  return container
+}
+
+function open(path: string) {
+  const navigation = createMemoryNavigation({ url: `https://example.com${path}` })
+
+  return render(
+    <ErrorBoundary fallbackRender={({ error }) => String(error)}>
+      <Router matcher={matcher} navigation={navigation} />
+    </ErrorBoundary>
+  )
+}
+
+test('shows the station', async () => {
+  const { textContent } = await open('/stations/7')
+
+  expect(textContent).toBe('Station 7')
+})
+
+test('refuses the account', async () => {
+  const { textContent } = await open('/account')
+
+  expect(textContent).toContain('You need to sign in')
+})
+```
+
+Set `globalThis.IS_REACT_ACT_ENVIRONMENT = true` in the setup file, or use
+[Testing Library](https://testing-library.com/react), which does it for you.
+
+## A component that uses a hook
+
+You do not need the whole table to test a component that reads the address. Give it a route of its own:
+
+```tsx hook.test.tsx
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, test } from 'vitest'
+import {
+  createMemoryNavigation,
+  createRouter,
+  Router,
+  useSearchParams,
+} from '@studiolambda/router/react'
+
+function Order() {
+  const [params] = useSearchParams()
+
+  return <p>By {params.get('order') ?? 'name'}</p>
+}
+
+test('reads the order from the address', async () => {
+  const container = document.createElement('div')
+  const navigation = createMemoryNavigation({ url: 'https://example.com/?order=bikes' })
+  const matcher = createRouter((route) => route('/').render(Order))
+
+  await act(async () =>
+    createRoot(container).render(<Router matcher={matcher} navigation={navigation} />)
+  )
+
+  expect(container.textContent).toBe('By bikes')
+})
+```
+
+## Moving around
+
+A memory navigation does not move, so clicking a link in these tests goes nowhere. No simulated DOM has the Navigation API today.
+To test a journey, such as signing in and coming back to where you were, use a real browser, with
+[Playwright](https://playwright.dev) or the [browser mode](https://vitest.dev/guide/browser/) of Vitest. Those tests know nothing
+about Router. They click and look, as a visitor does.

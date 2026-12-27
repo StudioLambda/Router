@@ -1,0 +1,129 @@
+export const title = 'Routes reference'
+export const description =
+  'Everything that builds a table, and the types of the functions you give it.'
+
+```tsx partial
+import { createRouter } from '@studiolambda/router/react'
+import { createMatcher } from '@studiolambda/router'
+```
+
+## createRouter
+
+```tsx partial
+createRouter(callback: (route: RouteFactory) => void): Matcher<Handler>
+```
+
+Runs the callback once, and returns the table. Throws for a repeated pattern, for two names in the same place, for a route without a
+path, and for static redirects that go in a circle.
+
+### RouteFactory
+
+```tsx partial
+route(path?: string): RouteBuilder
+```
+
+Starts a route. Without a path, it only makes sense to end with `group()`, unless it is inside of a group that has one.
+
+## Steps
+
+Each returns the same builder, so they chain. After an ending, they throw.
+
+| Step                    | Receives                           | In a group    | Default              |
+| ----------------------- | ---------------------------------- | ------------- | -------------------- |
+| `.middleware(list)`     | `ComponentType<MiddlewareProps>[]` | Goes outside  | None                 |
+| `.guard(check)`         | `GuardFunc`                        | Runs first    | None                 |
+| `.prefetch(load)`       | `PrefetchFunc`                     | Runs first    | None                 |
+| `.formHandler(handle)`  | `FormHandler`                      | Not passed on | The browser sends it |
+| `.scroll(behavior)`     | `'after-transition'` or `'manual'` | Not passed on | `'after-transition'` |
+| `.focusReset(behavior)` | `'after-transition'` or `'manual'` | Not passed on | `'after-transition'` |
+
+`middleware`, `guard` and `prefetch` add to what is there. The others replace it.
+
+## Endings
+
+| Ending               | Receives                                           |                                                |
+| -------------------- | -------------------------------------------------- | ---------------------------------------------- |
+| `.render(Component)` | `ComponentType`                                    | Registers a page. It gets no props.            |
+| `.redirect(target)`  | `string` or `(context: PrefetchContext) => string` | Registers a redirect to a complete path.       |
+| `.group()`           |                                                    | Returns a `RouteFactory` that keeps the steps. |
+
+A redirect uses the guards and prefetches before it. It ignores middleware, `scroll`, `focusReset` and `formHandler`.
+
+## Functions you write
+
+### GuardFunc
+
+```tsx partial
+(context: { params: Record<string, string>; url: URL }) => void | Promise<void>
+```
+
+Return to allow, throw to refuse.
+
+### PrefetchFunc
+
+```tsx partial
+(context: {
+  params: Record<string, string>
+  url: URL
+  controller: NavigationPrecommitController
+}) => void | Promise<void>
+```
+
+`controller.redirect(url, options?)` changes the destination, and ends the chain of prefetches. `controller.addHandler(handler)` adds
+work for after the address has changed. Both do nothing when a link loads the page early, and throw `InvalidStateError` when the address
+has changed already.
+
+### FormHandler
+
+```tsx partial
+(formData: FormData, event: NavigateEvent) => void | Promise<void>
+```
+
+Handles a `POST` to the address of the route. The page stays as it is.
+
+### MiddlewareProps
+
+```tsx partial
+{
+  children: ReactNode
+}
+```
+
+## Order of a navigation
+
+1. The browser announces it. Router leaves out what it cannot or should not handle: other sites, changes of the hash alone, downloads, and
+   `POST` forms without a `formHandler`.
+2. Guards, from the outermost group to the route.
+3. Prefetches, in the same order. A redirect starts again at step 2 with its target, up to 20 times.
+4. The address changes.
+5. React renders the page in a transition, or the `formHandler` runs.
+6. Scroll, focus, and `onNavigateSuccess`.
+
+When the browser does not allow a navigation to be cancelled, which can happen when going back or forward, step 4 comes first.
+
+## createMatcher
+
+```tsx partial
+createMatcher<T>(options?: { root?: Node<T> }): Matcher<T>
+```
+
+| Method                       | Returns                                                    |                                     |
+| ---------------------------- | ---------------------------------------------------------- | ----------------------------------- |
+| `register(pattern, handler)` | `void`                                                     | Throws for a pattern that is taken. |
+| `match(path)`                | `{ handler: T, params: Record<string, string> }` or `null` | Takes a path, without a query.      |
+
+### Handler
+
+What `createRouter` stores for each route, with everything from its groups joined:
+
+```tsx partial
+interface Handler {
+  readonly component: ComponentType
+  readonly guard?: GuardFunc
+  readonly prefetch?: PrefetchFunc
+  readonly middlewares?: ComponentType<MiddlewareProps>[]
+  readonly scroll?: NavigationScrollBehavior
+  readonly focusReset?: NavigationFocusReset
+  readonly formHandler?: FormHandler
+}
+```

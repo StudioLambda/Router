@@ -1,0 +1,118 @@
+export const title = 'Layouts'
+export const description =
+  'Share a menu, a sidebar or a provider between pages, and keep it mounted.'
+
+`Router` renders the page and takes no children, so what surrounds the page goes in the table. A route calls these
+components its **middleware**. Each one receives the page as `children`:
+
+```tsx AppLayout.tsx
+import { Link, type MiddlewareProps } from '@studiolambda/router/react'
+
+export function AppLayout({ children }: MiddlewareProps) {
+  return (
+    <>
+      <nav>
+        <Link href="/">Stations</Link>
+        <Link href="/account" activeExact={false}>
+          Account
+        </Link>
+      </nav>
+      <main>{children}</main>
+    </>
+  )
+}
+```
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { AppLayout } from './AppLayout'
+
+export const matcher = createRouter(function (route) {
+  const app = route().middleware([AppLayout]).group()
+
+  app('/').render(() => <h1>Stations</h1>)
+  app('/account').render(() => <h1>Your account</h1>)
+})
+```
+
+A layout is inside of `Router`, so it can use every hook: the parameters, the path, whether a page is loading.
+
+## Layouts inside layouts
+
+The first of the list goes outside. A group adds its own around those of its routes:
+
+```tsx nested.tsx
+import { createRouter, type MiddlewareProps } from '@studiolambda/router/react'
+import { AppLayout } from './AppLayout'
+
+function AccountLayout({ children }: MiddlewareProps) {
+  return (
+    <section>
+      <h1>Your account</h1>
+      {children}
+    </section>
+  )
+}
+
+export const matcher = createRouter(function (route) {
+  const app = route().middleware([AppLayout]).group()
+  const account = app('/account').middleware([AccountLayout]).group()
+
+  // AppLayout, then AccountLayout, then the page.
+  account('/bills').render(() => <p>Your bills</p>)
+})
+```
+
+## What stays mounted
+
+Going from one page to another keeps every layout that both have in the same place. The menu does not blink, an open
+section stays open, and the text in a search field is still there. What changes is the page, and the layouts from the
+first difference on.
+
+The page itself also keeps its state when only a parameter changes, as from `/stations/7` to `/stations/12`, because it
+is the same component. When it should start again, give its content a `key`:
+
+```tsx StationPage.tsx
+import { useState } from 'react'
+import { useParams } from '@studiolambda/router/react'
+
+function Notes() {
+  const [text, setText] = useState('')
+
+  return <textarea value={text} onChange={(event) => setText(event.target.value)} />
+}
+
+export function StationPage() {
+  const { id } = useParams()
+
+  return <Notes key={id} />
+}
+```
+
+## Providers and boundaries
+
+Middleware is also the place for what is not seen. A provider that only the account needs goes in the group of the
+account. So does an error boundary that keeps the menu on the screen when a page fails, which
+[Errors](/guides/errors/) shows.
+
+> The name can mislead: middleware here only wraps what is rendered. It does not run before a page and cannot stop a
+> navigation. That is the job of a [guard](/guides/guards/).
+
+## The page for wrong addresses
+
+What you pass to `notFound` has no layout, because no route matched. To keep the menu there, end the group with a route
+for everything else:
+
+```tsx withNotFound.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { AppLayout } from './AppLayout'
+
+export const matcher = createRouter(function (route) {
+  const app = route().middleware([AppLayout]).group()
+
+  app('/').render(() => <h1>Stations</h1>)
+  app('/*').render(() => <h1>There is nothing here</h1>)
+})
+```
+
+It loses against every other route, wherever you write it.

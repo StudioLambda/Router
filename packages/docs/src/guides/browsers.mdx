@@ -1,0 +1,72 @@
+export const title = 'Browser support'
+export const description =
+  'What Router needs from the browser, since when it is there, and what to do without it.'
+
+Router has little code because the browser does most of the work. It uses the
+[Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API), which came in two parts:
+
+| What you use                              | Chrome and Edge | Firefox | Safari |
+| ----------------------------------------- | --------------- | ------- | ------ |
+| Pages, links, forms, history              | 102             | 147     | 26.2   |
+| Guards, prefetch and redirects on the way | 141             | 147     | 27.3   |
+
+The second row is the
+[precommit handler](https://developer.mozilla.org/docs/Web/API/NavigateEvent/intercept#precommithandler), which lets a page
+hold a navigation back before the address changes.
+
+## Without the Navigation API
+
+`Router` throws when it renders, because there is nothing to listen to. Links to your pages still work if your server answers
+every address, so you can tell people before you render:
+
+```tsx main.tsx
+import { createRoot } from 'react-dom/client'
+import { Router } from '@studiolambda/router/react'
+import { matcher } from './routes'
+
+const root = createRoot(document.getElementById('root')!)
+
+if ('navigation' in window) {
+  root.render(<Router matcher={matcher} />)
+} else {
+  root.render(<p>Please update your browser to use this app.</p>)
+}
+```
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+
+export const matcher = createRouter(function (route) {
+  route('/').render(() => <h1>Stations</h1>)
+})
+```
+
+There are polyfills for the Navigation API. Router is not tested with any of them.
+
+## Guards in older browsers
+
+Between the two rows there are browsers that know navigations but not precommit handlers: Chrome and Edge from 102 to 140, and
+Safari from 26.2 to 27.2. They ignore what they do not know, without an error. In them, most navigations **show the page without
+running its guards or its prefetch**, and a redirect shows an empty page.
+
+Your data is safe as long as your server checks its requests, which it has to do anyway. But the visitor sees a page that should
+not have opened. If you support those browsers and use guards, let them load each page in full. The guard of a first page works
+everywhere:
+
+```tsx loadInFull.ts
+// Import this before you render. The first listener wins.
+if ('navigation' in window && !Reflect.has(window, 'NavigationPrecommitController')) {
+  window.navigation.addEventListener('navigate', (event) => event.stopImmediatePropagation())
+}
+```
+
+Router then hears about no navigation, and the browser does what it would do without it: ask your server for the next page. It is
+slower and loses what was in memory, but it is correct. Redirects need [your server](/guides/redirects/#when-a-redirect-cannot-happen)
+in this case.
+
+## React and TypeScript
+
+- React 19.2 or later, and `react-dom` of the same version.
+- TypeScript 6 knows the types of the Navigation API, such as `NavigateEvent`. Older versions may need them from a package.
+- The core, `@studiolambda/router`, needs neither the Navigation API nor React. It runs in any modern browser, and in Node.js 18
+  or later.

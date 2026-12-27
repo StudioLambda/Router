@@ -1,0 +1,136 @@
+export const title = 'Search params'
+export const description =
+  'Keep filters, tabs and pages in the address, where they can be shared and survive a reload.'
+
+The part of an address after `?` is the right home for what somebody chose on a page: a filter, an order, a page of
+results. They can send the link, reload, or go back, and find it as it was.
+
+```tsx StationsPage.tsx
+import { useSearchParams } from '@studiolambda/router/react'
+
+export function StationsPage() {
+  const [params, setParams] = useSearchParams()
+  const order = params.get('order') ?? 'name'
+
+  return (
+    <label>
+      Order by
+      <select
+        value={order}
+        onChange={(event) =>
+          void setParams({ order: event.target.value }).finished?.catch(console.error)
+        }>
+        <option value="name">Name</option>
+        <option value="bikes">Bikes left</option>
+      </select>
+    </label>
+  )
+}
+```
+
+`params` is a standard [`URLSearchParams`](https://developer.mozilla.org/docs/Web/API/URLSearchParams). Always have an
+answer for a value that is missing or makes no sense, because anybody can edit an address.
+
+## Change one, keep the rest
+
+An object replaces the whole query. To keep what is there, pass a function. It gets a copy that you can change:
+
+```tsx OnlyFull.tsx
+import { useSearchParams } from '@studiolambda/router/react'
+
+export function OnlyFull() {
+  const [params, setParams] = useSearchParams()
+
+  function toggle(isChecked: boolean) {
+    const { finished } = setParams(function (current) {
+      if (isChecked) {
+        current.set('full', '1')
+      } else {
+        current.delete('full')
+      }
+
+      // A different list starts at its first page.
+      current.delete('page')
+
+      return current
+    })
+
+    finished?.catch(console.error)
+  }
+
+  return (
+    <label>
+      <input
+        type="checkbox"
+        checked={params.has('full')}
+        onChange={(event) => toggle(event.target.checked)}
+      />
+      Only full stations
+    </label>
+  )
+}
+```
+
+The path and the hash stay. Make all your changes in one call: a second one in the same event starts from the same
+query, and would undo the first.
+
+## Back, or not
+
+A change replaces the current entry of the history, so that going back leaves the page and does not walk through every
+filter. When a change feels like a new place, such as the next page of results, add an entry:
+
+```tsx NextPage.tsx
+import { useSearchParams } from '@studiolambda/router/react'
+
+export function NextPage() {
+  const [params, setParams] = useSearchParams()
+  const page = Number(params.get('page') ?? 1)
+
+  function next() {
+    const { finished } = setParams(
+      (current) => {
+        current.set('page', String(page + 1))
+
+        return current
+      },
+      { history: 'push' }
+    )
+
+    finished?.catch(console.error)
+  }
+
+  return <button onClick={next}>Page {page + 1}</button>
+}
+```
+
+A link does this too, and can be opened in another tab: `<a href="?page=2">`.
+
+## It is a navigation
+
+A change of the query goes through the route like any other. Its guards and its prefetch run again, with the new `url`.
+That is what you want when the prefetch loads the results. For something that changes with every key, such as the text
+of a search, keep it in React state and move it to the address when the visitor pauses or submits.
+
+The browser also scrolls to the top after each change. When the list should stay where it is, add
+[`scroll('manual')`](/guides/navigation/#scroll-and-focus) to the route.
+
+## A search form
+
+A form with the `GET` method writes its fields in the address by itself, with no code:
+
+```tsx SearchPage.tsx
+import { useSearchParams } from '@studiolambda/router/react'
+
+export function SearchPage() {
+  const [params] = useSearchParams()
+  const text = params.get('q') ?? ''
+
+  return (
+    <form action="/search">
+      <input key={text} type="search" name="q" defaultValue={text} />
+      <button>Search</button>
+      {text !== '' && <p>Results for {text}</p>}
+    </form>
+  )
+}
+```

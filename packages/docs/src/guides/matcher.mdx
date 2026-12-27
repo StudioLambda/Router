@@ -1,0 +1,66 @@
+export const title = 'The matcher on its own'
+export const description = 'Use the part that reads paths anywhere: a server, a worker, a command.'
+
+`@studiolambda/router` is under 1 kB compressed, with no dependencies. It finds which of your patterns fits a path. What you
+store for each pattern is up to you.
+
+```tsx names.ts
+import { createMatcher } from '@studiolambda/router'
+
+const matcher = createMatcher<string>()
+
+matcher.register('/stations', 'list')
+matcher.register('/stations/:id', 'station')
+matcher.register('/files/*path', 'file')
+
+matcher.match('/stations/7') // { handler: 'station', params: { id: '7' } }
+matcher.match('/files/a/b.txt') // { handler: 'file', params: { path: 'a/b.txt' } }
+matcher.match('/nowhere') // null
+```
+
+The patterns and their priority are those of [Path patterns](/guides/patterns/).
+
+## A small server
+
+With functions as values, it routes requests:
+
+```tsx server.ts
+import { createMatcher } from '@studiolambda/router'
+
+type Answer = (params: Record<string, string>, request: Request) => Response | Promise<Response>
+
+const get = createMatcher<Answer>()
+
+get.register('/api/stations', () => Response.json([{ id: '7' }]))
+get.register('/api/stations/:id', ({ id }) => Response.json({ id }))
+
+export default {
+  async fetch(request: Request) {
+    const { pathname } = new URL(request.url)
+    const match = request.method === 'GET' ? get.match(pathname) : null
+
+    return match?.handler(match.params, request) ?? new Response('Not found', { status: 404 })
+  },
+}
+```
+
+It has the shape that Cloudflare Workers, Deno and Bun expect. Use one matcher for each method.
+
+## Good to know
+
+- **Pass a path**, and not a whole address. A query would end up inside the last part.
+- **Captured values stay encoded.** Decode them when you use them.
+- **Do not register `undefined`.** It means that there is no route.
+- **There is no way to remove a pattern.** Build another matcher.
+- Registering the same pattern twice throws, and so do two names for the same place.
+
+It looks at one part of the path at a time, and never at the whole list. A table with a thousand routes answers about as fast as
+one with ten.
+
+## Share the routes
+
+`createRouter` returns one of these, with a `Handler` for each route. So everything here also works with the table of your app. On a
+server, `matcher.match(pathname)` tells you whether a page exists before you render it.
+
+The option `root` starts from a tree that exists already. The matcher keeps it and adds to it, so two matchers with the same `root`
+see each other's patterns. Leave it out for independent tables.

@@ -1,0 +1,202 @@
+export const title = 'React reference'
+export const description = 'The components and hooks of @studiolambda/router/react.'
+
+```tsx partial
+import { Link, Router, useParams } from '@studiolambda/router/react'
+```
+
+It needs React 19.2 or later. Everything here belongs in a client component.
+
+## Router
+
+Renders the page of the current address. It takes no children.
+
+| Prop                | Type                               | Default                                               |                                                 |
+| ------------------- | ---------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
+| `matcher`           | `Matcher<Handler>`                 | That of `MatcherContext`, which is empty              | The table of `createRouter`.                    |
+| `fallback`          | `ReactNode`                        | Nothing                                               | Shows while the first page waits.               |
+| `notFound`          | `ComponentType`                    | A heading, "Not Found"                                | Shows when no route matches.                    |
+| `navigation`        | `Navigation`                       | That of `NavigationContext`, then `window.navigation` | Where the address comes from.                   |
+| `transition`        | `ReturnType<typeof useTransition>` | One of its own                                        | Shares its transition with something above it.  |
+| `onNavigateSuccess` | `() => void`                       | None                                                  | Runs after a navigation.                        |
+| `onNavigateError`   | `(error: unknown) => void`         | None                                                  | Runs when one is refused, fails or is replaced. |
+
+Throws when there is no navigation to use.
+
+## Link
+
+An `<a>` with every attribute of one, and:
+
+| Prop          | Type                                   | Default          |                                                                  |
+| ------------- | -------------------------------------- | ---------------- | ---------------------------------------------------------------- |
+| `prefetch`    | `'hover'` or `'viewport'`              | None             | Loads the page early.                                            |
+| `once`        | `boolean`                              | `true`           | Stops looking after the first time. Use `false` with `viewport`. |
+| `className`   | `string` or `({ isActive }) => string` | None             |                                                                  |
+| `activeExact` | `boolean`                              | `true`           | With `false`, pages below its path count as open too.            |
+| `matcher`     | `Matcher<Handler>`                     | That of `Router` | Where to find the page to load.                                  |
+
+It has `aria-current="page"` and `data-active` when its page is open.
+
+## NotFound
+
+The default of `notFound`. Renders `<h1>Not Found</h1>`.
+
+## The address
+
+### useParams
+
+```tsx partial
+useParams(): Record<string, string>
+```
+
+What the route captured, still encoded. Empty when it has no dynamic parts.
+
+### usePathname
+
+```tsx partial
+usePathname(): string
+```
+
+The path of the page on the screen, without the query.
+
+### useSearchParams
+
+```tsx partial
+useSearchParams(): [
+  URLSearchParams,
+  (updater: SearchParamsUpdater, options?: { history?: 'auto' | 'push' | 'replace' }) => NavigationResult,
+]
+```
+
+The updater is a `URLSearchParams`, a record, or a function that gets the current ones and returns either. It replaces the whole query.
+`history` is `'replace'` by default.
+
+### useNavigationType
+
+```tsx partial
+useNavigationType(): 'push' | 'replace' | 'reload' | 'traverse' | null
+```
+
+How the visitor got to this page. `null` on the first one.
+
+### useActiveLinkProps
+
+```tsx partial
+useActiveLinkProps(href: string | undefined, options?: { exact?: boolean }): {
+  isActive: boolean
+  props: { 'data-active': true | undefined; 'aria-current': 'page' | undefined }
+}
+```
+
+What `Link` uses. `exact` is `true` by default. Outside of `Router`, nothing is active.
+
+## Moving
+
+### useNavigate
+
+```tsx partial
+useNavigate(): (url: string, options?: NavigationNavigateOptions) => NavigationResult
+```
+
+The options are those of the browser: `history`, `state` and `info`.
+
+### useBack and useForward
+
+```tsx partial
+useBack(): { back: (options?: NavigationOptions) => NavigationResult; canGoBack: boolean }
+useForward(): { forward: (options?: NavigationOptions) => NavigationResult; canGoForward: boolean }
+```
+
+### useNavigation
+
+```tsx partial
+useNavigation(): Navigation
+```
+
+The [navigation](https://developer.mozilla.org/docs/Web/API/Navigation) of the browser, for everything else it can do.
+
+## While it happens
+
+### useIsPending
+
+```tsx partial
+useIsPending(): boolean
+```
+
+Whether React is still rendering the next page. It does not include guards and prefetches.
+
+### useNavigationSignal
+
+```tsx partial
+useNavigationSignal(): AbortSignal | null
+```
+
+The signal of the navigation that opened the page, or `null` on the first one. It does not follow the life of the page.
+
+### useNavigationEvents
+
+```tsx partial
+useNavigationEvents(navigation: Navigation, handlers: {
+  onNavigate?: (event: NavigateEvent) => void
+  onNavigateSuccess?: () => void
+  onNavigateError?: (error: unknown) => void
+}): void
+```
+
+Listens to every navigation, those that Router leaves to the browser included. The handlers always see the latest props and state.
+
+## Loading early
+
+### usePrefetch
+
+```tsx partial
+usePrefetch(options?: { matcher?: Matcher<Handler> }): (url: string) => void | Promise<void> | undefined
+```
+
+Runs the prefetch of the page at `url`, once for each path. Does nothing when there is none, or when it already ran.
+
+### usePrefetchEffect
+
+```tsx partial
+usePrefetchEffect(ref: RefObject<Element | null>, options: {
+  href: string | undefined
+  on: 'hover' | 'viewport' | undefined
+  once?: boolean
+  matcher?: Matcher<Handler>
+}): void
+```
+
+What `Link` uses, for any element.
+
+### clearPrefetchCache
+
+```tsx partial
+clearPrefetchCache(matcher: Matcher<Handler>): void
+```
+
+Forgets which pages were loaded early, so that they can be again. It does not touch your data.
+
+## Without a browser
+
+### createMemoryNavigation
+
+```tsx partial
+createMemoryNavigation(options: { url: string }): Navigation
+```
+
+A navigation that is always at `url`, for a server or a test. It never moves and has no events.
+
+## For your own router
+
+These are the parts of `Router`, for when you need one that behaves differently. Most apps never do.
+
+| Export                               |                                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `useNextMatch(options?)`             | Returns a function that finds the route of an address, or a fallback. It does not check guards.       |
+| `useNavigationHandlers(transition?)` | Makes the handlers for `event.intercept`, one with the guard and the prefetch, one with a transition. |
+| `Middlewares`                        | Puts a list of components around its children. The first of `value` goes outside.                     |
+| `extractPathname(url)`               | Returns the path of an address, or `/` when there is none.                                            |
+
+Each hook reads from a context that `Router` provides: `MatcherContext`, `NavigationContext`, `NavigationSignalContext`,
+`NavigationTypeContext`, `ParamsContext`, `PathnameContext`, `TransitionContext` and `UrlContext`. You can provide them yourself, for example
+to show a component outside of an app. Without them, most hooks throw an error that names the one that is missing.

@@ -1,0 +1,128 @@
+export const title = 'Defining routes'
+export const description =
+  'Build the table: paths, groups, and everything a route can do on the way to its page.'
+
+A route starts with a path and ends with what to do there. In between you can add steps. Read it as a sentence:
+
+```tsx routes.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { loadStation, requireSession } from './steps'
+import { AppLayout, BillPage, HomePage, StationPage } from './pages'
+
+export const matcher = createRouter(function (route) {
+  route('/').middleware([AppLayout]).render(HomePage)
+  route('/stations/:id').middleware([AppLayout]).prefetch(loadStation).render(StationPage)
+  route('/bills/:id').middleware([AppLayout]).guard(requireSession).render(BillPage)
+  route('/stops/:id').redirect(({ params }) => `/stations/${params.id}`)
+})
+```
+
+```tsx steps.ts
+import { type GuardContext, type PrefetchContext } from '@studiolambda/router/react'
+
+export async function loadStation({ params }: PrefetchContext) {
+  await fetch(`/api/stations/${params.id}`)
+}
+
+export async function requireSession({ url }: GuardContext) {
+  const { ok } = await fetch('/api/session')
+
+  if (!ok) {
+    throw new Error(`Sign in to open ${url.pathname}`)
+  }
+}
+```
+
+```tsx pages.tsx
+import { type MiddlewareProps } from '@studiolambda/router/react'
+
+export const AppLayout = ({ children }: MiddlewareProps) => <main>{children}</main>
+export const HomePage = () => <h1>Stations</h1>
+export const StationPage = () => <h1>Station</h1>
+export const BillPage = () => <h1>Bill</h1>
+```
+
+## The steps
+
+| Step          | What it adds                                  | Guide                                       |
+| ------------- | --------------------------------------------- | ------------------------------------------- |
+| `middleware`  | Components around the page                    | [Layouts](/guides/layouts/)                 |
+| `guard`       | A check that can keep the visitor out         | [Guards](/guides/guards/)                   |
+| `prefetch`    | Work to do before the page shows              | [Prefetching](/guides/prefetching/)         |
+| `formHandler` | What happens with a form sent to this address | [Forms](/guides/forms/)                     |
+| `scroll`      | Who moves the page to the top                 | [Links and navigation](/guides/navigation/) |
+| `focusReset`  | Who moves the focus                           | [Links and navigation](/guides/navigation/) |
+
+The order in which you write them makes no difference between kinds: guards always run before prefetches.
+Several of the same kind keep their order.
+
+## The three endings
+
+- `render(Component)` shows a page.
+- `redirect(target)` sends the visitor [somewhere else](/guides/redirects/).
+- `group()` returns a new `route` function that keeps the steps so far.
+
+An ending finishes the route. Calling another step after it throws, which catches a builder that was stored and
+used twice.
+
+## Groups
+
+A group is how you avoid repeating yourself. Its routes share the path, the layouts, the guards and the
+prefetches:
+
+```tsx grouped.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { loadStation, requireSession } from './steps'
+import { AppLayout, BillPage, HomePage, StationPage } from './pages'
+
+export const matcher = createRouter(function (route) {
+  const app = route().middleware([AppLayout]).group()
+
+  app('/').render(HomePage)
+  app('/stations/:id').prefetch(loadStation).render(StationPage)
+
+  const account = app('/account').guard(requireSession).group()
+
+  account('/').render(HomePage)
+  account('/bills/:id').render(BillPage)
+})
+```
+
+The bill lives at `/account/bills/:id`, inside `AppLayout`, behind `requireSession`.
+
+- `route()` without a path makes a group that adds steps and no path.
+- `account('/')` is the address of the group itself, `/account`.
+- What the group adds comes first: its guards run before those of the route, and its layouts go outside.
+- `scroll`, `focusReset` and `formHandler` belong to one route, and a group does not pass them on.
+- Groups can be inside groups, as deep as you need.
+
+## A large table
+
+`route` is a plain function, so a part of the app can bring its own routes. Give it the group where they go:
+
+```tsx billing.tsx
+import { type RouteFactory } from '@studiolambda/router/react'
+import { BillPage, HomePage } from './pages'
+
+export function addBilling(account: RouteFactory) {
+  const bills = account('/bills').group()
+
+  bills('/').render(HomePage)
+  bills('/:id').render(BillPage)
+}
+```
+
+```tsx main.tsx
+import { createRouter } from '@studiolambda/router/react'
+import { addBilling } from './billing'
+import { requireSession } from './steps'
+
+export const matcher = createRouter(function (route) {
+  addBilling(route('/account').guard(requireSession).group())
+})
+```
+
+## Pages that load later
+
+`render` takes any component, including one from `lazy`. The code of the page then loads when somebody goes
+there. [Loading](/guides/loading/) shows how to combine it with a prefetch.

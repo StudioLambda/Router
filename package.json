@@ -1,64 +1,27 @@
 {
-  "name": "@studiolambda/router",
-  "version": "3.0.2",
-  "license": "MIT",
-  "keywords": [
-    "router",
-    "react-router",
-    "isomorphic",
-    "routing",
-    "url",
-    "management",
-    "history",
-    "location"
+  "name": "@studiolambda/router-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/router",
+    "packages/docs"
   ],
-  "description": "Lightweight, isomorphic and framework agnostic router for modern UIs",
-  "author": {
-    "name": "Erik C. Forés",
-    "email": "soc@erik.cat",
-    "url": "https://erik.cat"
-  },
-  "homepage": "https://docs.lambda-studio.com/router/getting-started/",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/StudioLambda/Router.git"
-  },
-  "engines": {
-    "node": ">=18.0.0"
-  },
   "type": "module",
-  "types": "./dist/src/router/index.d.ts",
-  "main": "./dist/router.cjs",
-  "module": "./dist/router.js",
-  "exports": {
-    "./package.json": "./package.json",
-    ".": {
-      "types": "./dist/src/router/index.d.ts",
-      "import": "./dist/router.js",
-      "require": "./dist/router.cjs"
-    },
-    "./react": {
-      "types": "./dist/src/react/index.d.ts",
-      "import": "./dist/router_react.js",
-      "require": "./dist/router_react.cjs"
-    }
-  },
-  "files": [
-    "dist",
-    "package.json"
-  ],
   "scripts": {
-    "build:only": "vite build",
-    "build": "npm run build:only",
-    "prebuild": "npm run format:check && npm run lint",
+    "dev": "npm run build --workspace packages/router && npm run dev --workspace packages/docs",
+    "test": "npm run test --workspace packages/router",
+    "test:cover": "npm run test:cover --workspace packages/router",
+    "typecheck": "npm run typecheck --workspace packages/docs",
     "lint": "oxlint",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "dev": "vite .",
-    "test": "vitest run",
-    "test:ui": "vitest --ui --coverage",
-    "test:cover": "vitest run --coverage",
-    "prepack": "npm run build"
+    "build": "npm run build --workspaces",
+    "preview": "npm run preview --workspace packages/docs"
+  },
+  "devDependencies": {
+    "git-cliff": "^2.14.2",
+    "oxfmt": "^0.74.0",
+    "oxlint": "^1.89.0"
   },
   "devEngines": {
     "packageManager": {
@@ -69,39 +32,5 @@
       "name": "node",
       "version": ">=26.0.0"
     }
-  },
-  "peerDependencies": {
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    },
-    "react-dom": {
-      "optional": true
-    }
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "devDependencies": {
-    "@rolldown/plugin-babel": "^0.2.4",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "@vitest/coverage-v8": "^5.0.5",
-    "babel-plugin-react-compiler": "^1.0.0",
-    "happy-dom": "^21.0.4",
-    "oxfmt": "^0.74.0",
-    "oxlint": "^1.89.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "typescript": "^6.0.3",
-    "vite": "^8.3.5",
-    "vite-plugin-dts": "^5.1.2",
-    "vitest": "^5.0.5"
   }
 }

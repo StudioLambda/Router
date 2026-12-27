@@ -1,0 +1,101 @@
+export const title = 'Path patterns'
+export const description =
+  'What a path can say, what it captures, and which one wins when several match.'
+
+A pattern is a path whose parts can be fixed text or a place for any value. Router splits it at the slashes and
+compares it with the address, part by part.
+
+## The three kinds of part
+
+| Part    | Example          | Matches                          | Captures             |
+| ------- | ---------------- | -------------------------------- | -------------------- |
+| Static  | `/stations/list` | Exactly that text                | Nothing              |
+| Dynamic | `/stations/:id`  | Any text up to the next slash    | `id`                 |
+| Rest    | `/files/*path`   | Everything from there to the end | `path`, with slashes |
+
+```tsx routes.tsx
+import { createRouter, useParams } from '@studiolambda/router/react'
+
+function BikePage() {
+  const { station, bike } = useParams()
+
+  return (
+    <p>
+      Bike {bike} at station {station}
+    </p>
+  )
+}
+
+function FilePage() {
+  const { path } = useParams()
+
+  return <p>{path}</p>
+}
+
+export const matcher = createRouter(function (route) {
+  route('/stations/:station/bikes/:bike').render(BikePage)
+  route('/files/*path').render(FilePage)
+})
+```
+
+`/files/photos/2026/may.jpg` gives `photos/2026/may.jpg` as the `path`.
+
+The rest has to be the last part, and it needs at least one part to capture. So `/files/*path` does not match
+`/files`: give that address a route of its own. Without a name, as in `/files/*`, it is captured as `'*'`.
+
+## Which one wins
+
+The order of your table does not matter. At each part, static text is tried first, then a dynamic part, then the
+rest:
+
+| Address             | `/stations/nearby` | `/stations/:id` | `/*path`    |
+| ------------------- | ------------------ | --------------- | ----------- |
+| `/stations/nearby`  | **Wins**           | Would match     | Would match |
+| `/stations/7`       |                    | **Wins**        | Would match |
+| `/stations/7/bikes` |                    |                 | **Wins**    |
+
+If a promising path turns out to be a dead end, the search goes back and tries the next kind. So a specific route
+never hides a general one by accident.
+
+## Captured values are text
+
+Everything is a string, exactly as it is in the address. Two things follow:
+
+- **Values stay encoded.** For `/stations/Gr%C3%A0cia`, the `name` is `Gr%C3%A0cia`. Use `decodeURIComponent` when
+  you show it.
+- **Nothing is checked.** `/stations/hello` matches `/stations/:id` too. Turn the text into what you need, and
+  decide what to show when it makes no sense.
+
+```tsx StationPage.tsx
+import { useParams } from '@studiolambda/router/react'
+
+export function StationPage() {
+  const { id = '' } = useParams()
+
+  if (!/^\d+$/.test(id)) {
+    return <h1>There is no such station</h1>
+  }
+
+  return <h1>Station {Number(id)}</h1>
+}
+```
+
+`useParams` returns a plain record, so TypeScript does not know which names your route has.
+
+## What is ignored
+
+- **Repeated and trailing slashes.** `/stations/7/` and `//stations//7` match `/stations/:id`.
+- **The query and the hash.** A route is only about the path. Read the rest with
+  [`useSearchParams`](/guides/search-params/).
+
+Upper and lower case are different, as they are in addresses.
+
+## Mistakes it tells you about
+
+Router throws while it builds the table, so you find out at once:
+
+- Two routes with the same pattern.
+- Two names for the same place, such as `/stations/:id` and `/stations/:name/bikes`. Pick one name.
+- Static redirects that go in a circle.
+
+A rest that is not at the end is not reported. It just never matches.
