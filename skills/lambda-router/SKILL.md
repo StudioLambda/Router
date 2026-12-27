@@ -14,7 +14,7 @@ metadata:
 
 ## Workflow
 
-1. Read the affected exports in `src/router/index.ts` or `src/react/index.ts`
+1. Read the affected exports in `packages/router/src/router/index.ts` or `packages/router/src/react/index.ts`
    and their implementations. The core entry point is a pathname matcher;
    `/react` supplies React 19 components, hooks, and navigation integration.
 2. Read the relevant reference before producing examples:
@@ -26,8 +26,8 @@ metadata:
      cache, form ownership, SSR, cancellation, and integration pitfalls.
 3. Keep source comments and examples synchronized with the implementation.
    Follow root `AGENTS.md` for mandatory same-change skill maintenance and
-   validation. Explain any checks that could not run; root `tsc --noEmit`
-   checks no files and is not a production typecheck.
+   validation. Explain any checks that could not run; `tsc --noEmit`
+   in `packages/router` checks no files and is not a production typecheck.
 4. For dependency or development-tool upgrades, read
    [toolchain.md](references/toolchain.md). Validate the installed peer graph,
    coverage provider, declaration output, and packed package before release.

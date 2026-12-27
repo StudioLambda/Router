@@ -1,5 +1,9 @@
 # Development toolchain maintenance
 
+The repository is an npm workspace. The library is in `packages/router`, with its own Vite, Vitest and TypeScript
+configuration, and the documentation site is in `packages/docs`. The formatter, the linter and git-cliff are installed at
+the root. Run the commands below from the root unless they say otherwise.
+
 ## Upgrade workflow
 
 1. Use the Node version from `.nvmrc` for installation and validation. The
@@ -19,8 +23,8 @@
    behavior just to silence a diagnostic. Prefetch tests use an object ref
    and query their mounted DOM target rather than assigning an outer variable
    in a ref callback.
-5. Typecheck production files with a config that includes them. Root
-   `tsc --noEmit` checks no files. Compare any full-project diagnostics with
+5. Typecheck production files with a config that includes them. In
+   `packages/router`, `tsc --noEmit` checks no files. Compare any full-project diagnostics with
    the base commit, and report baseline errors separately.
 6. Inspect declarations and pack the library. Exercise both package entry
    points through ESM and CommonJS, plus SSR with a supported React version.
@@ -49,7 +53,8 @@ npm run lint
 npm test
 npm run test:cover
 npm run build
-npm pack --dry-run --ignore-scripts
+npm run typecheck # the site and the examples of its guides, after the build
+npm pack --dry-run --ignore-scripts --workspace packages/router
 ```
 
 These commands complement, rather than replace, a production-source typecheck
