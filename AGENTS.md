@@ -18,7 +18,7 @@ An npm workspace with two packages:
 - A ` ```tsx App.tsx ` block is a file that the other blocks of the guide can import, and `npm run typecheck` checks
   it against the built library. Mark a block that is not a whole module as ` ```tsx partial `.
 - `/demo/` is a page of its own, shown in a frame on the first page, because its Router takes over every navigation
-  of its document. `public/_redirects` sends every address below it to that page.
+  of its document. `public/_redirects` sends each of its routes to that page, so add the new ones there.
 - Cloudflare Pages builds the site from `main`, with `npm run build` and the output in `packages/docs/dist/client`.
 
 ## Mandatory skill maintenance
