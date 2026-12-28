@@ -9,7 +9,11 @@ export type Color = readonly [red: number, green: number, blue: number]
  */
 export interface Solids {
   readonly projection: Projection
-  readonly boxes: readonly (readonly [low: Point3, high: Point3])[]
+
+  /**
+   * Two corners of each box, and how round it is.
+   */
+  readonly boxes: readonly (readonly [low: Point3, high: Point3, corner?: number])[]
   readonly columns: readonly (readonly [x: number, y: number, radius: number, height: number])[]
 }
 
@@ -263,6 +267,7 @@ export function openScene({ stage, solids, sizes, panelSize, mover, draw }: Scen
     fixed: {
       uLow: boxes.flatMap(([low]) => low),
       uHigh: boxes.flatMap(([, high]) => high),
+      uCorners: boxes.map(([, , corner = 2]) => corner),
       uColumns: columns.flat(),
       uPanelSize: panelSize ?? [1, 1],
       uPartLow: movers.flatMap(([low]) => low),
@@ -283,8 +288,8 @@ export function openScene({ stage, solids, sizes, panelSize, mover, draw }: Scen
   let last = 0
   let clock = 0
   let slow = 0
-  // The lines are sharp on their own, and light has no need to be.
-  let density = Math.min(1.25, window.devicePixelRatio || 1)
+  // As sharp as the lines, or the light would step along them.
+  let density = Math.min(2, window.devicePixelRatio || 1)
 
   layer?.setDensity(density)
 
@@ -307,7 +312,7 @@ export function openScene({ stage, solids, sizes, panelSize, mover, draw }: Scen
 
     layer?.draw({
       uTime: isCalm ? 0.8 : clock,
-      uLamps: list(lamps, sizes.lamps, ({ at }) => [...at, 5]),
+      uLamps: list(lamps, sizes.lamps, ({ at }) => [...at, 9]),
       uColors: [
         ...lamps.flatMap(({ color, power }) => color.map((channel) => channel * power)),
         ...Array.from({ length: (sizes.lamps - lamps.length) * 3 }, () => 0),
