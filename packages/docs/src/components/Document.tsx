@@ -1,4 +1,6 @@
 import '@studiolambda/design/styles.css'
+import 'docs:styles/figures.css'
+import 'docs:styles/recorder.css'
 import 'docs:styles/site.css'
 import { AppShell, Container, Link, Stack, Text } from '@studiolambda/design'
 import { SiteHeader } from 'docs:components/SiteHeader'

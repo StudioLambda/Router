@@ -17,6 +17,8 @@ An npm workspace with two packages:
 - To add a guide, write `src/guides/<slug>.mdx` with a `title` and a `description`, and add the slug to `src/site.ts`.
 - A ` ```tsx App.tsx ` block is a file that the other blocks of the guide can import, and `npm run typecheck` checks
   it against the built library. Mark a block that is not a whole module as ` ```tsx partial `.
+- The first page has lit drawings in `figures/`, which run `createRouter` and `createMatcher`, and `recorder/` draws
+  what happens over time. `figures/kit/` is Anatomy (MIT): leave it as it came.
 - `/demo/` is a page of its own, shown in a frame on the first page, because its Router takes over every navigation
   of its document. `public/_redirects` sends each of its routes to that page, so add the new ones there.
 - Cloudflare Pages builds the site from `main`, with `npm run build` and the output in `packages/docs/dist/client`.

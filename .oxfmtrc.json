@@ -11,5 +11,5 @@
   "semi": false,
   "quoteProps": "consistent",
   "sortPackageJson": false,
-  "ignorePatterns": ["CHANGELOG.md", "skills"]
+  "ignorePatterns": ["CHANGELOG.md", "skills", "packages/docs/src/figures/kit"]
 }

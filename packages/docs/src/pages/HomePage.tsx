@@ -11,11 +11,14 @@ import {
   Text,
 } from '@studiolambda/design'
 import { Code } from 'docs:components/Code'
-import { PatternDemo } from 'docs:demo/PatternDemo'
 import mainCode from 'docs:examples/main.tsx?raw'
 import menuCode from 'docs:examples/Menu.tsx?raw'
 import routesCode from 'docs:examples/routes.tsx?raw'
+import { Junction } from 'docs:figures/junction/Junction'
+import { Sorter } from 'docs:figures/sorter/Sorter'
+import { Yard } from 'docs:figures/yard/Yard'
 import { groups } from 'docs:guides'
+import { ArrivalRecorder } from 'docs:recorder/ArrivalRecorder'
 
 /**
  * Text beside its code, where there is room for both.
@@ -25,18 +28,22 @@ const gap = { base: 'large', wide: 'huge' } as const
 
 /**
  * Renders the way in: the library at work, what it does best with the
- * code for it, and every guide.
+ * code or a figure for it, and every guide.
  */
 export function HomePage() {
   return (
     <Stack gap="section">
-      <Section
-        level={1}
-        titleSize="display"
-        title="Ready before the address changes"
-        description="Router is a small router for React, built on the Navigation API of the browser. It checks a route and loads what it needs, and only then moves there."
-        gap="huge"
-        actions={
+      <section className="hero">
+        <Stack gap="large" className="hero-text">
+          <Stack gap="medium">
+            <Heading level={1} size="display">
+              Ready before the address changes
+            </Heading>
+            <Text tone="soft">
+              Router is a small router for React, built on the Navigation API of the browser. It
+              checks a route and loads what it needs, and only then moves there.
+            </Text>
+          </Stack>
           <Stack direction="row" gap="small" wrap>
             <Button size="large" variant="solid" href="/guides/getting-started/">
               Get started
@@ -45,9 +52,9 @@ export function HomePage() {
               Reference
             </Button>
           </Stack>
-        }>
-        <iframe className="demo" src="/demo/" title="A small app that runs on Router" />
-      </Section>
+        </Stack>
+        <Yard />
+      </section>
 
       <Grid as="section" columns={columns} gap={gap}>
         <Section
@@ -63,6 +70,7 @@ export function HomePage() {
         description="Each navigation takes them in this order. When one fails, the visitor stays where they were, with the old page and the old address."
         actions={<Button href="/guides/guards/">Guards</Button>}
         gap="huge">
+        <ArrivalRecorder />
         <DescriptionList>
           <DescriptionItem
             term={
@@ -93,23 +101,42 @@ export function HomePage() {
         </DescriptionList>
       </Section>
 
-      <Grid as="section" columns={columns} gap={gap}>
-        <Section
-          title="Every link already works"
-          description="The browser tells Router about each navigation, whoever started it: a plain link, a form, the back button or your own code. Link only adds the extras."
-          actions={<Button href="/guides/navigation/">Links and navigation</Button>}
-        />
-        <Code file="Menu.tsx" code={menuCode} />
+      <Grid as="section" columns={{ base: 1, wide: 2 }} gap={gap}>
+        <Stack gap="large">
+          <Section
+            title="Every link already works"
+            description="The browser tells Router about each navigation, whoever started it: a plain link, a form, the back button or your own code. Link only adds the extras."
+            actions={<Button href="/guides/navigation/">Links and navigation</Button>}
+          />
+          <Code file="Menu.tsx" code={menuCode} />
+        </Stack>
+        <div className="plate">
+          <Junction />
+        </div>
       </Grid>
 
-      <Grid as="section" columns={columns} gap={gap}>
-        <Section
-          title="A matcher for anything"
-          description="The part that reads paths is plain TypeScript, under 1 kB compressed. The most specific pattern wins, in whatever order you add them. Use it in a server, a worker or a command."
-          actions={<Button href="/guides/matcher/">The matcher on its own</Button>}
+      <Section
+        title="The best fit wins"
+        description="The part that reads paths is plain TypeScript, under 1 kB compressed. The most specific pattern wins, in whatever order you add them. Use it in a server, a worker or a command."
+        actions={<Button href="/guides/matcher/">The matcher on its own</Button>}
+        gap="huge">
+        <div className="plate plate-wide">
+          <Sorter />
+        </div>
+      </Section>
+
+      <Section
+        title="Now with the real thing"
+        description="This small app runs on Router, inside this page. Open a station, follow an old link, and try your account before and after you sign in."
+        actions={<Button href="/guides/getting-started/">Build one</Button>}
+        gap="huge">
+        <iframe
+          className="demo"
+          src="/demo/"
+          loading="lazy"
+          title="A small app that runs on Router"
         />
-        <PatternDemo />
-      </Grid>
+      </Section>
 
       <Section
         title="What the browser has to know"
