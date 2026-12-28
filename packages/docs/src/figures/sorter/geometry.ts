@@ -89,10 +89,7 @@ export const sorter = {
   solids: {
     projection: P,
     boxes: [
-      [
-        [bench.x, bench.y, -12],
-        [bench.x + bench.w, bench.y + bench.d, 0],
-      ],
+      [[bench.x, bench.y, -12], [bench.x + bench.w, bench.y + bench.d, 0], 6],
       [
         [feeder.x, feeder.y, 0],
         [feeder.x + feeder.w, feeder.y + feeder.d, 26],
@@ -101,7 +98,7 @@ export const sorter = {
         [cells[0][0], rows[index]! - 9, 0],
         [cells[pattern.split('/').filter(Boolean).length]![1], rows[index]! + 9, top],
       ]),
-    ] as [Point, Point][],
+    ] as [Point, Point, number?][],
     columns: rows.map((y): [number, number, number, number] => [lampX, y, 14, 7]),
   },
   start: feeder.x + feeder.w,

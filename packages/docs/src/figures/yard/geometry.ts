@@ -277,7 +277,7 @@ export const yard = {
   solids: {
     projection: P,
     boxes: [
-      solidOfPlan(bench, -12, 0),
+      [...solidOfPlan(bench, -12, 0), 6] as [Point, Point, number],
       ...buildings.map((box) => solidOfPlan(k.insetPlan(box, -1), 0, roof + 3)),
       solidOfPlan(board, boardZ, boardTop),
       solidOfPlan(console, 0, consoleTop),

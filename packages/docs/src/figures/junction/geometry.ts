@@ -143,10 +143,7 @@ export const junction = {
   solids: {
     projection: P,
     boxes: [
-      [
-        [bench.x, bench.y, -12],
-        [bench.x + bench.w, bench.y + bench.d, 0],
-      ],
+      [[bench.x, bench.y, -12], [bench.x + bench.w, bench.y + bench.d, 0], 6],
       [
         [screen.x, screen.y, 0],
         [screen.x + screen.w, screen.y + screen.d, screenTop],
@@ -155,7 +152,7 @@ export const junction = {
         [x, row, 0],
         [x + 52, row + 34, 30],
       ]),
-    ] as [Point, Point][],
+    ] as [Point, Point, number?][],
     columns: [
       [...hub, 27, 8],
       [...hub, 20, 13],
