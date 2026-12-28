@@ -1,3 +1,6 @@
 /guides /guides/getting-started/ 302
 /guides/ /guides/getting-started/ 302
-/demo/* /demo/ 200
+# The addresses of the demo, one by one: a rule for all of `/demo/*` would also catch its `index.rsc`.
+/demo/stations/* /demo/ 200
+/demo/old/* /demo/ 200
+/demo/account /demo/ 200
